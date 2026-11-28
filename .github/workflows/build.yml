@@ -1,0 +1,87 @@
+name: Build SwiftUI app (unsigned)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 20 * * *"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unsigned-ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout builder repo
+        uses: actions/checkout@v4
+
+      - name: Install xtool
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          set -euo pipefail
+          brew install xtool-org/tap/xtool
+
+      - name: Show toolchain
+        run: |
+          set -euo pipefail
+          xcode-select -p
+          xcrun -sdk iphoneos -show-sdk-path
+          swift --version
+          xtool --help | head -n 20
+
+      - name: Checkout private source
+        env:
+          PRIVATE_REPO_SSH_KEY: ${{ secrets.PRIVATE_REPO_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$PRIVATE_REPO_SSH_KEY" > ~/.ssh/private_repo_key
+          chmod 600 ~/.ssh/private_repo_key
+          ssh-keyscan -t ed25519,ecdsa,rsa github.com >> ~/.ssh/known_hosts
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/private_repo_key -o IdentitiesOnly=yes" \
+            git clone --depth 1 git@github.com:zhizhuo110/baori-3000words-swift.git source
+
+      - name: Build with xtool
+        working-directory: source
+        run: |
+          set -euo pipefail
+          xtool dev build
+
+      - name: Inspect app bundle
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test -d xtool/Bairi3000.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' xtool/Bairi3000.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' xtool/Bairi3000.app/Info.plist || true
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' xtool/Bairi3000.app/Info.plist || true
+          find xtool/Bairi3000.app -maxdepth 2 -type f | sed 's#^#  #' | head -n 40
+
+      - name: Package unsigned app
+        working-directory: source
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent xtool/Bairi3000.app ../Bairi3000-unsigned.zip
+          shasum -a 256 ../Bairi3000-unsigned.zip > ../Bairi3000-unsigned.sha256
+          ls -lh ../Bairi3000-unsigned.zip
+          cat ../Bairi3000-unsigned.sha256
+
+      - name: Upload unsigned app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bairi3000-unsigned-${{ github.run_number }}
+          path: |
+            Bairi3000-unsigned.zip
+            Bairi3000-unsigned.sha256
+          if-no-files-found: error
+          retention-days: 14
