@@ -16,11 +16,12 @@
 
 ## 触发方式
 
+- 私有源码仓 `main` 有新提交时，私有仓的 `Trigger public builder` workflow 会自动向本仓库推一个空提交，触发构建。
 - 手动：Actions → `Build SwiftUI app (unsigned)` → Run workflow
 - 定时：每天 UTC 20:00（北京时间次日 04:00）
-- 公开仓 `main` 分支自身有提交时
+- 本仓库 `main` 自身有提交时
 
-> 私有源码仓有新提交时，不会自动触发本仓库。需要手动 Run workflow，或等定时任务。
+> 自动触发链路需要私有仓 Secret `PUBLIC_REPO_DEPLOY_KEY`，对应本仓库一个**可写** Deploy Key。
 
 ## 重要限制
 
@@ -31,4 +32,5 @@
 
 ## 需要的仓库 Secret
 
-`PRIVATE_REPO_SSH_KEY`：私有源码仓 Deploy Key 的私钥（OpenSSH 格式）。
+- 本仓库：`PRIVATE_REPO_SSH_KEY`，私有源码仓只读 Deploy Key 的私钥。
+- 私有仓：`PUBLIC_REPO_DEPLOY_KEY`，本仓库可写 Deploy Key 的私钥，仅用于推空提交触发 CI。
