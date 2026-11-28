@@ -1,5 +1,7 @@
 # 百日三千词 · 公开构建仓
 
+![Build](https://github.com/zhizhuo110/baori-3000words-builder/actions/workflows/build.yml/badge.svg)
+
 这个仓库**不放 App 源码**，只放 GitHub Actions 打包流程。
 
 - 私有源码仓：`zhizhuo110/baori-3000words-swift`（私有）

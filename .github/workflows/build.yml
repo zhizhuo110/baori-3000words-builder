@@ -72,9 +72,10 @@ jobs:
         run: |
           set -euo pipefail
           ditto -c -k --keepParent xtool/Bairi3000.app ../Bairi3000-unsigned.zip
-          shasum -a 256 ../Bairi3000-unsigned.zip > ../Bairi3000-unsigned.sha256
-          ls -lh ../Bairi3000-unsigned.zip
-          cat ../Bairi3000-unsigned.sha256
+          cd ..
+          shasum -a 256 Bairi3000-unsigned.zip > Bairi3000-unsigned.sha256
+          ls -lh Bairi3000-unsigned.zip
+          cat Bairi3000-unsigned.sha256
 
       - name: Upload unsigned app
         uses: actions/upload-artifact@v4
