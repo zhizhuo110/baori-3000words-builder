@@ -99,6 +99,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Publish failure log
+        if: failure() && hashFiles('build.log') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ci-log
+          name: 构建日志（失败）
+          body: 最近一次失败构建的日志，公开可下载。
+          files: build.log
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
