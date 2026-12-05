@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: unsigned-ios-build
@@ -50,6 +50,7 @@ jobs:
           ssh-keyscan -t ed25519,ecdsa,rsa github.com >> ~/.ssh/known_hosts
           GIT_SSH_COMMAND="ssh -i ~/.ssh/private_repo_key -o IdentitiesOnly=yes" \
             git clone --depth 1 git@github.com:zhizhuo110/baori-3000words-swift.git source
+          echo "SOURCE_SHA=$(git -C source rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
       - name: Build with xtool
         working-directory: source
@@ -63,18 +64,19 @@ jobs:
           set -euo pipefail
           test -d xtool/Bairi3000.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' xtool/Bairi3000.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' xtool/Bairi3000.app/Info.plist || true
-          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' xtool/Bairi3000.app/Info.plist || true
-          find xtool/Bairi3000.app -maxdepth 2 -type f | sed 's#^#  #' | head -n 40
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' xtool/Bairi3000.app/Info.plist || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' xtool/Bairi3000.app/Info.plist || true
 
-      - name: Package unsigned app
+      - name: Package unsigned app and IPA
         working-directory: source
         run: |
           set -euo pipefail
-          ditto -c -k --keepParent xtool/Bairi3000.app ../Bairi3000-unsigned.zip
+          mkdir -p ../Payload
+          cp -R xtool/Bairi3000.app ../Payload/
           cd ..
-          shasum -a 256 Bairi3000-unsigned.zip > Bairi3000-unsigned.sha256
-          ls -lh Bairi3000-unsigned.zip
+          ditto -c -k --sequesterRsrc --keepParent Payload Bairi3000-unsigned.ipa
+          ditto -c -k --keepParent source/xtool/Bairi3000.app Bairi3000-unsigned.zip
+          shasum -a 256 Bairi3000-unsigned.ipa Bairi3000-unsigned.zip > Bairi3000-unsigned.sha256
           cat Bairi3000-unsigned.sha256
 
       - name: Upload unsigned app
@@ -82,7 +84,23 @@ jobs:
         with:
           name: Bairi3000-unsigned-${{ github.run_number }}
           path: |
+            Bairi3000-unsigned.ipa
             Bairi3000-unsigned.zip
             Bairi3000-unsigned.sha256
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ci-latest
+          name: 最新未签名构建
+          body: |
+            源码提交：${{ env.SOURCE_SHA }}
+            构建号：${{ github.run_number }}
+            未签名 IPA，仅用于 Sideloadly 自签名安装。
+          files: |
+            Bairi3000-unsigned.ipa
+            Bairi3000-unsigned.zip
+            Bairi3000-unsigned.sha256
+          make_latest: true
