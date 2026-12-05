@@ -55,8 +55,17 @@ jobs:
       - name: Build with xtool
         working-directory: source
         run: |
-          set -euo pipefail
-          xtool dev build
+          set -o pipefail
+          xtool dev build 2>&1 | tee ../build.log
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Inspect app bundle
         working-directory: source
