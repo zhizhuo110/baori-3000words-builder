@@ -52,6 +52,13 @@ jobs:
             git clone --depth 1 git@github.com:zhizhuo110/baori-3000words-swift.git source
           echo "SOURCE_SHA=$(git -C source rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
+      - name: Stamp build number
+        working-directory: source
+        run: |
+          set -euo pipefail
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" Bairi3000-Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Bairi3000-Info.plist
+
       - name: Build with xtool
         working-directory: source
         run: |
